@@ -1,0 +1,18 @@
+{
+  "name": "Sutra Supply",
+  "short_name": "Sutra",
+  "description": "Supply, orders, and deliveries for local businesses.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f5ef",
+  "theme_color": "#f6f5ef",
+  "icons": [
+    {
+      "src": "/sutra-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

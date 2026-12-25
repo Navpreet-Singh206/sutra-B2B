@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+nginx/certs/
+npm-debug.log*
+yarn-debug.log*
+.DS_Store

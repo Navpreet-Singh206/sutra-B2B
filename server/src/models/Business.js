@@ -1,5 +1,33 @@
 const mongoose = require("mongoose");
 
+const pointSchema = new mongoose.Schema(
+  {
+    type: {
+      type: String,
+      enum: ["Point"],
+      required: true,
+      default: "Point"
+    },
+    coordinates: {
+      type: [Number],
+      required: true,
+      validate: {
+        validator(value) {
+          return (
+            value.length === 2 &&
+            value[0] >= -180 &&
+            value[0] <= 180 &&
+            value[1] >= -90 &&
+            value[1] <= 90
+          );
+        },
+        message: "Location must contain longitude and latitude."
+      }
+    }
+  },
+  { _id: false }
+);
+
 const businessSchema = new mongoose.Schema(
   {
     owner: {
@@ -25,28 +53,7 @@ const businessSchema = new mongoose.Schema(
       state: { type: String, trim: true, maxlength: 100 },
       pincode: { type: String, trim: true, maxlength: 12 }
     },
-    location: {
-      type: {
-        type: String,
-        enum: ["Point"],
-        default: "Point"
-      },
-      coordinates: {
-        type: [Number],
-        validate: {
-          validator(value) {
-            return (
-              value.length === 2 &&
-              value[0] >= -180 &&
-              value[0] <= 180 &&
-              value[1] >= -90 &&
-              value[1] <= 90
-            );
-          },
-          message: "Location must contain longitude and latitude."
-        }
-      }
-    }
+    location: { type: pointSchema, default: undefined }
   },
   { timestamps: true }
 );

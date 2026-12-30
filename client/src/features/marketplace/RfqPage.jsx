@@ -15,14 +15,24 @@ const money = (amount) =>
     maximumFractionDigits: 2
   }).format(amount);
 
-const requestFormSchema = z.object({
-  title: z.string().trim().min(2, "Tell suppliers what you need.").max(160),
-  description: z.string().max(1000).optional(),
-  category: z.enum(["groceries", "household_supplies"]),
-  unit: z.enum(["crate", "dozen", "litre"]),
-  quantity: z.coerce.number().positive().max(100000),
-  requiredBy: z.string().optional()
-});
+const requestFormSchema = z
+  .object({
+    title: z.string().trim().min(2, "Tell suppliers what you need.").max(160),
+    description: z.string().max(1000).optional(),
+    category: z.enum(["groceries", "household_supplies"]),
+    unit: z.enum(["crate", "dozen", "litre"]),
+    quantity: z.coerce.number().positive().max(100000),
+    requiredBy: z.string().optional()
+  })
+  .superRefine((values, context) => {
+    if (values.unit !== "litre" && !Number.isInteger(values.quantity)) {
+      context.addIssue({
+        code: "custom",
+        path: ["quantity"],
+        message: `${values.unit === "crate" ? "Crates" : "Dozens"} quantities must be whole numbers.`
+      });
+    }
+  });
 
 const supplierQuoteSchema = z.object({
   productId: z.string().regex(/^[a-f\d]{24}$/i, "Choose one of your products."),
@@ -56,7 +66,10 @@ function RequestForm({ onCreated }) {
       setErrorMessage("");
       await onCreated(request);
     },
-    onError: (error) => setErrorMessage(error.message)
+    onError: (error) =>
+      setErrorMessage(
+        error.details?.map((detail) => detail.message).join(" ") || error.message
+      )
   });
   const errors = form.formState.errors;
 

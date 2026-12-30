@@ -55,7 +55,13 @@ export function AuthProvider({ children }) {
     [acceptSession]
   );
   const register = useCallback(
-    async (details) => acceptSession(await apiRequest("/auth/register", { method: "POST", body: details })),
+    async (details) => {
+      const result = await apiRequest("/auth/register", { method: "POST", body: details });
+      if (result.accessToken) {
+        acceptSession(result);
+      }
+      return result;
+    },
     [acceptSession]
   );
   const requestOtp = useCallback(

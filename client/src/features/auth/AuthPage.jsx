@@ -1,11 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { forwardRef, useState } from "react";
+import { forwardRef, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../context/AuthContext.jsx";
 import LanguageToggle from "../../components/layout/LanguageToggle.jsx";
+import { apiRequest } from "../../api/auth.js";
 
 const emailLoginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
@@ -31,15 +32,15 @@ const registrationSchema = z
     email: z.string().trim().email("Enter a valid email address."),
     phone: phoneSchema.shape.phone,
     password: z.string().min(8, "Use at least 8 characters.").max(72),
-    businessName: z.string().trim().max(160).optional(),
+    businessName: z.string().trim().min(2, "Enter your business name.").max(160).optional(),
     legalName: z.string().max(160).optional(),
     tradeName: z.string().max(160).optional(),
     role: z.enum(["supplier", "dealer", "retailer", "driver"]),
     gstin: z.string().max(15).optional(),
-    line1: z.string().trim().max(200).optional(),
-    city: z.string().trim().max(100).optional(),
-    state: z.string().trim().max(100).optional(),
-    pincode: z.string().trim().max(12).optional(),
+    line1: z.string().trim().min(2, "Enter a valid street or area.").max(200).optional(),
+    city: z.string().trim().min(2, "Enter a valid city.").max(100).optional(),
+    state: z.string().trim().min(2, "Enter a valid state.").max(100).optional(),
+    pincode: z.string().trim().min(2, "Enter a valid PIN code.").max(12).optional(),
     latitude: z.string().optional(),
     longitude: z.string().optional()
   })
@@ -63,6 +64,7 @@ const registrationSchema = z
         path: ["latitude"],
         message: "Add both map coordinates, or leave both blank."
       });
+
     }
     if (value.latitude && !Number.isFinite(Number(value.latitude))) {
       context.addIssue({ code: "custom", path: ["latitude"], message: "Enter a valid latitude." });
@@ -77,6 +79,18 @@ const registrationSchema = z
       context.addIssue({ code: "custom", path: ["longitude"], message: "Longitude must be between -180 and 180." });
     }
   });
+
+const forgotPasswordSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address.")
+});
+
+const resetPasswordSchema = z.object({
+  password: z.string().min(8, "Use at least 8 characters.").max(72),
+  confirmPassword: z.string()
+}).refine((value) => value.password === value.confirmPassword, {
+  message: "Passwords do not match.",
+  path: ["confirmPassword"]
+});
 
 const Field = forwardRef(function Field({ label, error, className = "", ...props }, ref) {
   return (
@@ -217,6 +231,12 @@ function LoginForm() {
         </button>
       </div>
 
+      <p className="mt-4 text-center text-sm">
+        <Link className="font-semibold text-sutra-leaf underline-offset-4 hover:underline" to="/forgot-password">
+          Forgot password?
+        </Link>
+      </p>
+
       <div className="mt-5 space-y-4">
         <ErrorNotice>{errorMessage}</ErrorNotice>
 
@@ -306,6 +326,8 @@ function LoginForm() {
 
 function RegisterForm() {
   const [errorMessage, setErrorMessage] = useState("");
+  const [registrationComplete, setRegistrationComplete] = useState(null);
+  const [resendMessage, setResendMessage] = useState("");
   const { register: registerAccount } = useAuth();
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -351,8 +373,12 @@ function RegisterForm() {
                 location
               }
             };
-      await registerAccount(account);
-      navigate("/app", { replace: true });
+      const result = await registerAccount(account);
+      if (result.emailVerificationRequired) {
+        setRegistrationComplete(result);
+      } else {
+        navigate("/app", { replace: true });
+      }
     } catch (error) {
       setErrorMessage(error.message);
     }
@@ -360,6 +386,38 @@ function RegisterForm() {
 
   const errors = form.formState.errors;
   const isDriver = form.watch("role") === "driver";
+
+  async function resendEmail() {
+    setResendMessage("");
+    try {
+      const result = await apiRequest("/auth/email/resend", {
+        method: "POST",
+        body: { email: registrationComplete.email }
+      });
+      setResendMessage(result.message);
+    } catch (error) {
+      setResendMessage(error.message);
+    }
+  }
+
+  if (registrationComplete) {
+    return (
+      <div>
+        <p className="text-sm font-semibold text-sutra-leaf">Account created</p>
+        <h2 className="mt-2 text-3xl font-semibold tracking-tight text-sutra-ink">Confirm your email</h2>
+        <p className="mt-3 text-base leading-6 text-sutra-muted">
+          We sent a confirmation link to <strong>{registrationComplete.email}</strong>. Open that link before signing in.
+        </p>
+        {resendMessage ? <p role="status" className="mt-4 text-sm text-sutra-leaf">{resendMessage}</p> : null}
+        <button type="button" onClick={resendEmail} className="mt-5 text-sm font-semibold text-sutra-leaf underline">
+          Send a new confirmation link
+        </button>
+        <p className="mt-6 text-sm text-sutra-muted">
+          <Link className="font-semibold text-sutra-leaf" to="/login">Go to sign in</Link>
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -436,3 +494,102 @@ function RegisterForm() {
 }
 
 export default AuthPage;
+
+export function ForgotPasswordPage() {
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const form = useForm({ resolver: zodResolver(forgotPasswordSchema) });
+  async function submit({ email }) {
+    setMessage("");
+    setError("");
+    try {
+      const result = await apiRequest("/auth/password/forgot", { method: "POST", body: { email } });
+      setMessage(result.message);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }
+  return (
+    <main className="min-h-screen bg-sutra-paper px-4 py-16">
+      <div className="mx-auto max-w-lg rounded-3xl border border-sutra-line bg-white p-8">
+        <h1 className="text-3xl font-semibold text-sutra-ink">Forgot password</h1>
+        <p className="mt-3 text-sutra-muted">Enter your email and we will send a one-time password reset link.</p>
+        <form className="mt-6 space-y-4" onSubmit={form.handleSubmit(submit)}>
+          <ErrorNotice>{error}</ErrorNotice>
+          {message ? <p role="status" className="text-sm text-sutra-leaf">{message}</p> : null}
+          <Field label="Email" type="email" autoComplete="email" error={form.formState.errors.email?.message} {...form.register("email")} />
+          <button type="submit" disabled={form.formState.isSubmitting} className="min-h-12 w-full rounded-xl bg-sutra-leaf px-5 font-semibold text-white disabled:opacity-60">
+            {form.formState.isSubmitting ? "Sending..." : "Send reset link"}
+          </button>
+        </form>
+        <Link className="mt-6 block text-center font-semibold text-sutra-leaf" to="/login">Back to sign in</Link>
+      </div>
+    </main>
+  );
+}
+
+export function ResetPasswordPage() {
+  const [params] = useSearchParams();
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const token = params.get("token");
+  const form = useForm({ resolver: zodResolver(resetPasswordSchema) });
+  async function submit({ password }) {
+    setMessage("");
+    setError("");
+    try {
+      const result = await apiRequest("/auth/password/reset", { method: "POST", body: { token, password } });
+      setMessage(result.message);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }
+  return (
+    <main className="min-h-screen bg-sutra-paper px-4 py-16">
+      <div className="mx-auto max-w-lg rounded-3xl border border-sutra-line bg-white p-8">
+        <h1 className="text-3xl font-semibold text-sutra-ink">Reset password</h1>
+        <form className="mt-6 space-y-4" onSubmit={form.handleSubmit(submit)}>
+          <ErrorNotice>{error}</ErrorNotice>
+          {message ? <p role="status" className="text-sm text-sutra-leaf">{message}</p> : null}
+          <Field label="New password" type="password" autoComplete="new-password" error={form.formState.errors.password?.message} {...form.register("password")} />
+          <Field label="Confirm password" type="password" autoComplete="new-password" error={form.formState.errors.confirmPassword?.message} {...form.register("confirmPassword")} />
+          <button type="submit" disabled={!token || form.formState.isSubmitting} className="min-h-12 w-full rounded-xl bg-sutra-leaf px-5 font-semibold text-white disabled:opacity-60">
+            {form.formState.isSubmitting ? "Changing..." : "Change password"}
+          </button>
+        </form>
+        <Link className="mt-6 block text-center font-semibold text-sutra-leaf" to="/login">Go to sign in</Link>
+      </div>
+    </main>
+  );
+}
+
+export function EmailConfirmationPage() {
+  const [params] = useSearchParams();
+  const [message, setMessage] = useState("Confirming your email...");
+  const [failed, setFailed] = useState(false);
+  const token = params.get("token");
+
+  useEffect(() => {
+    if (!token) {
+      setFailed(true);
+      setMessage("This confirmation link is invalid.");
+      return;
+    }
+    apiRequest("/auth/email/confirm", { method: "POST", body: { token } })
+      .then((result) => setMessage(result.message))
+      .catch((error) => {
+        setFailed(true);
+        setMessage(error.message);
+      });
+  }, [token]);
+
+  return (
+    <main className="min-h-screen bg-sutra-paper px-4 py-16">
+      <div className="mx-auto max-w-lg rounded-3xl border border-sutra-line bg-white p-8 text-center">
+        <h1 className="text-3xl font-semibold text-sutra-ink">Email confirmation</h1>
+        <p role="status" className={`mt-4 text-base ${failed ? "text-red-700" : "text-sutra-muted"}`}>{message}</p>
+        <Link className="mt-6 inline-block font-semibold text-sutra-leaf" to="/login">Go to sign in</Link>
+      </div>
+    </main>
+  );
+}

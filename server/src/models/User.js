@@ -28,6 +28,11 @@ const userSchema = new mongoose.Schema(
       required: true
     },
     business: { type: mongoose.Schema.Types.ObjectId, ref: "Business" },
+    isEmailVerified: { type: Boolean, default: false },
+    emailVerificationTokenHash: { type: String, select: false },
+    emailVerificationExpiresAt: { type: Date, select: false },
+    passwordResetTokenHash: { type: String, select: false },
+    passwordResetExpiresAt: { type: Date, select: false },
     isPhoneVerified: { type: Boolean, default: false },
     refreshSessions: { type: [refreshSessionSchema], default: [] }
   },

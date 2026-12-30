@@ -20,12 +20,28 @@ function clearRefreshCookie(response) {
 }
 
 async function register(request, response) {
-  const session = await authService.register(request.validatedBody);
-  setRefreshCookie(response, session.refreshToken);
-  response.status(201).json({
-    accessToken: session.accessToken,
-    user: session.user
-  });
+  const result = await authService.register(request.validatedBody);
+  response.status(201).json(result);
+}
+
+async function confirmEmail(request, response) {
+  const result = await authService.confirmEmail(request.validatedBody.token);
+  response.status(200).json(result);
+}
+
+async function resendEmail(request, response) {
+  const result = await authService.resendEmailConfirmation(request.validatedBody.email);
+  response.status(202).json(result);
+}
+
+async function requestPasswordReset(request, response) {
+  const result = await authService.requestPasswordReset(request.validatedBody.email);
+  response.status(202).json(result);
+}
+
+async function resetPassword(request, response) {
+  const result = await authService.resetPassword(request.validatedBody);
+  response.status(200).json(result);
 }
 
 async function login(request, response) {
@@ -92,11 +108,15 @@ async function me(request, response) {
 }
 
 module.exports = {
+  confirmEmail,
   login,
   logout,
   me,
   refresh,
   register,
+  resendEmail,
+  requestPasswordReset,
+  resetPassword,
   sendOtp,
   sendOwnPhoneOtp,
   verifyOtp,

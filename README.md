@@ -52,6 +52,31 @@ Do not commit `.env` or share these values in chat. For phone OTP, add
 routes return a clear service-unavailable response until those settings are
 present. Set `COOKIE_SECURE=true` only when serving the app over HTTPS.
 
+## Configure confirmation email
+
+Public registration now requires email confirmation. Set `APP_URL` to the
+public app URL and configure SMTP values in `.env`:
+
+```text
+APP_URL=http://localhost:8080
+EMAIL_FROM=Sutra <no-reply@example.com>
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=
+SMTP_PASS=
+```
+
+Use your mail provider's SMTP hostname and credentials. Put credentials only
+in `.env`; never commit them. Recreate the API container after changes:
+
+```powershell
+docker compose up -d --force-recreate server
+```
+
+Registration is rolled back if the confirmation email cannot be sent, so the
+user receives a clear SMTP error instead of an account that cannot be confirmed.
+
 ## Development with hot reload
 
 ```powershell
@@ -101,9 +126,9 @@ All examples use the local gateway at `http://localhost:8080`. Access tokens
 are short-lived bearer tokens. Refresh tokens are rotated and sent only in an
 HTTP-only cookie; keep the cookie when calling `/refresh` and `/logout`.
 
-Public registration creates supplier, dealer, or retailer business profiles.
-Driver and admin roles are supported for authorization, but cannot be chosen
-through public registration.
+Public registration creates supplier, dealer, or retailer business profiles,
+or a driver account without a business profile. Admin accounts cannot be
+chosen through public registration.
 
 ### Register
 
@@ -133,8 +158,37 @@ Content-Type: application/json
 }
 ```
 
-Returns `201`, an access token and a safe user profile; also sets the refresh
-cookie. Coordinates use GeoJSON order: longitude, then latitude.
+Returns `201` with `{ "emailVerificationRequired": true, "email": "...", "message": "..." }`.
+The account is not signed in yet. A confirmation link is sent to the email
+address; the user must open it before signing in. Coordinates use GeoJSON
+order: longitude, then latitude.
+
+### Confirm email
+
+```http
+POST /api/auth/email/confirm
+Content-Type: application/json
+```
+
+```json
+{ "token": "token-from-confirmation-link" }
+```
+
+Returns `200` when the email is confirmed. Confirmation links expire after 24
+hours.
+
+### Resend confirmation email
+
+```http
+POST /api/auth/email/resend
+Content-Type: application/json
+```
+
+```json
+{ "email": "asha@example.com" }
+```
+
+Returns `202` with a generic response so account existence is not disclosed.
 
 ### Sign in with email and password
 

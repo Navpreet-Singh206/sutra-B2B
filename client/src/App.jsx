@@ -6,6 +6,15 @@ import AppLayout from "./components/layout/AppLayout.jsx";
 import ProtectedRoute from "./routes/ProtectedRoute.jsx";
 
 const AuthPage = lazy(() => import("./features/auth/AuthPage.jsx"));
+const EmailConfirmationPage = lazy(() =>
+  import("./features/auth/AuthPage.jsx").then((module) => ({ default: module.EmailConfirmationPage }))
+);
+const ForgotPasswordPage = lazy(() =>
+  import("./features/auth/AuthPage.jsx").then((module) => ({ default: module.ForgotPasswordPage }))
+);
+const ResetPasswordPage = lazy(() =>
+  import("./features/auth/AuthPage.jsx").then((module) => ({ default: module.ResetPasswordPage }))
+);
 const DashboardPage = lazy(() => import("./features/dashboard/DashboardPage.jsx"));
 const InventoryPage = lazy(() => import("./features/inventory/InventoryPage.jsx"));
 const RfqPage = lazy(() => import("./features/marketplace/RfqPage.jsx"));
@@ -53,6 +62,9 @@ function App() {
         path="/register"
         element={user ? <Navigate to="/app" replace /> : loadPage(<AuthPage mode="register" />)}
       />
+      <Route path="/confirm-email" element={loadPage(<EmailConfirmationPage />)} />
+      <Route path="/forgot-password" element={loadPage(<ForgotPasswordPage />)} />
+      <Route path="/reset-password" element={loadPage(<ResetPasswordPage />)} />
       <Route
         path="/app"
         element={

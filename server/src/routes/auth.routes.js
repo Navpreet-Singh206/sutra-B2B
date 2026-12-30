@@ -6,15 +6,23 @@ const { validate } = require("../middleware/validate");
 const { asyncHandler } = require("../utils/asyncHandler");
 const {
   loginSchema,
+  emailConfirmationSchema,
+  emailResendSchema,
   otpSendSchema,
   otpVerifySchema,
   ownOtpVerifySchema,
+  passwordResetRequestSchema,
+  passwordResetSchema,
   registerSchema
 } = require("../utils/authSchemas");
 
 const router = express.Router();
 
 router.post("/register", loginLimiter, validate(registerSchema), asyncHandler(controller.register));
+router.post("/email/confirm", validate(emailConfirmationSchema), asyncHandler(controller.confirmEmail));
+router.post("/email/resend", loginLimiter, validate(emailResendSchema), asyncHandler(controller.resendEmail));
+router.post("/password/forgot", loginLimiter, validate(passwordResetRequestSchema), asyncHandler(controller.requestPasswordReset));
+router.post("/password/reset", loginLimiter, validate(passwordResetSchema), asyncHandler(controller.resetPassword));
 router.post("/login", loginLimiter, validate(loginSchema), asyncHandler(controller.login));
 router.post("/otp/send", otpLimiter, validate(otpSendSchema), asyncHandler(controller.sendOtp));
 router.post("/otp/verify", otpVerifyLimiter, validate(otpVerifySchema), asyncHandler(controller.verifyOtp));

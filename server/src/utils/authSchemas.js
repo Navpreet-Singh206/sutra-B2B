@@ -101,6 +101,15 @@ const otpVerifySchema = z
     otp: z.string().trim().regex(/^\d{4,8}$/, "Enter the code from your text message.")
   })
   .strict();
+const emailConfirmationSchema = z.object({ token: z.string().trim().min(20).max(200) }).strict();
+const emailResendSchema = z.object({ email: emailSchema }).strict();
+const passwordResetRequestSchema = z.object({ email: emailSchema }).strict();
+const passwordResetSchema = z
+  .object({
+    token: z.string().trim().min(20).max(200),
+    password: passwordSchema
+  })
+  .strict();
 const ownOtpVerifySchema = z
   .object({
     otp: z.string().trim().regex(/^\d{4,8}$/, "Enter the code from your text message.")
@@ -129,9 +138,13 @@ const businessUpdateSchema = z
 
 module.exports = {
   businessUpdateSchema,
+  emailConfirmationSchema,
+  emailResendSchema,
   loginSchema,
   otpSendSchema,
   otpVerifySchema,
   ownOtpVerifySchema,
+  passwordResetRequestSchema,
+  passwordResetSchema,
   registerSchema
 };

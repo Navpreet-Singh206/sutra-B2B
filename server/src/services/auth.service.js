@@ -7,6 +7,7 @@ const { Business } = require("../models/Business");
 const { User } = require("../models/User");
 const { AppError } = require("../utils/AppError");
 const msg91 = require("./msg91.service");
+const emailService = require("./email.service");
 
 const TOKEN_ISSUER = "sutra";
 const REFRESH_COOKIE = "sutra_refresh";
@@ -47,6 +48,7 @@ function publicUser(user) {
     email: user.email,
     phone: user.phone,
     role: user.role,
+    isEmailVerified: user.isEmailVerified !== false,
     isPhoneVerified: user.isPhoneVerified,
     business
   };
@@ -111,13 +113,18 @@ function normalizeRefreshToken(token) {
 }
 
 async function register(input) {
-  ensureTokenSecrets();
+  const token = randomUUID();
+  const tokenHash = hashToken(token);
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
   const passwordHash = await bcrypt.hash(input.password, 12);
   const user = new User({
     fullName: input.fullName,
     email: input.email,
     phone: input.phone,
     passwordHash,
+    isEmailVerified: false,
+    emailVerificationTokenHash: tokenHash,
+    emailVerificationExpiresAt: expiresAt,
     role: input.business?.role || input.role
   });
   let business;
@@ -150,7 +157,25 @@ async function register(input) {
   if (business) {
     user.business = business;
   }
-  return issueSession(user);
+  try {
+    await emailService.sendEmailVerification({
+      email: user.email,
+      fullName: user.fullName,
+      token
+    });
+  } catch (error) {
+    await User.deleteOne({ _id: user._id });
+    if (business) {
+      await Business.deleteOne({ _id: business._id });
+    }
+    throw error;
+  }
+
+  return {
+    emailVerificationRequired: true,
+    email: user.email,
+    message: "Account created. Check your email and confirm your address before signing in."
+  };
 }
 
 async function loginWithPassword({ email, password }) {
@@ -159,7 +184,81 @@ async function loginWithPassword({ email, password }) {
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     throw new AppError(401, "Email or password doesn't match. Please try again.", "invalid_credentials");
   }
+  if (user.isEmailVerified === false) {
+    throw new AppError(
+      403,
+      "Confirm your email address before signing in. Check your inbox or request a new link.",
+      "email_not_verified"
+    );
+  }
   return issueSession(user);
+}
+
+async function confirmEmail(token) {
+  const user = await User.findOne({
+    emailVerificationTokenHash: hashToken(token),
+    emailVerificationExpiresAt: { $gt: new Date() }
+  });
+  if (!user) {
+    throw new AppError(400, "This confirmation link is invalid or has expired.", "invalid_email_token");
+  }
+  user.isEmailVerified = true;
+  user.emailVerificationTokenHash = undefined;
+  user.emailVerificationExpiresAt = undefined;
+  await user.save();
+  return { message: "Your email address has been confirmed. You can now sign in." };
+}
+
+async function resendEmailConfirmation(email) {
+  const user = await User.findOne({ email }).select("+emailVerificationTokenHash");
+  if (!user) {
+    return { message: "If an account uses this email, a new confirmation link has been sent." };
+  }
+  if (user.isEmailVerified === true) {
+    throw new AppError(409, "This email address is already confirmed.", "email_already_verified");
+  }
+  const token = randomUUID();
+  user.emailVerificationTokenHash = hashToken(token);
+  user.emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  await user.save();
+  await emailService.sendEmailVerification({ email: user.email, fullName: user.fullName, token });
+  return { message: "A new confirmation link has been sent." };
+}
+
+async function requestPasswordReset(email) {
+  const user = await User.findOne({ email }).select("+passwordResetTokenHash");
+  if (!user) {
+    return { message: "If an account uses this email, a password reset link has been sent." };
+  }
+  const token = randomUUID();
+  user.passwordResetTokenHash = hashToken(token);
+  user.passwordResetExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
+  await user.save();
+  try {
+    await emailService.sendPasswordReset({ email: user.email, fullName: user.fullName, token });
+  } catch (error) {
+    user.passwordResetTokenHash = undefined;
+    user.passwordResetExpiresAt = undefined;
+    await user.save();
+    throw error;
+  }
+  return { message: "If an account uses this email, a password reset link has been sent." };
+}
+
+async function resetPassword({ token, password }) {
+  const user = await User.findOne({
+    passwordResetTokenHash: hashToken(token),
+    passwordResetExpiresAt: { $gt: new Date() }
+  }).select("+passwordResetTokenHash");
+  if (!user) {
+    throw new AppError(400, "This password reset link is invalid or has expired.", "invalid_reset_token");
+  }
+  user.passwordHash = await bcrypt.hash(password, 12);
+  user.passwordResetTokenHash = undefined;
+  user.passwordResetExpiresAt = undefined;
+  user.refreshSessions = [];
+  await user.save();
+  return { message: "Your password has been changed. You can now sign in." };
 }
 
 async function requestLoginOtp(phone) {
@@ -269,14 +368,18 @@ async function getCurrentUser(userId) {
 
 module.exports = {
   REFRESH_COOKIE,
+  confirmEmail,
   getCurrentUser,
   loginWithPassword,
   publicUser,
   refreshSession,
   register,
+  requestPasswordReset,
+  resendEmailConfirmation,
   requestLoginOtp,
   requestOwnPhoneOtp,
   revokeRefreshSession,
+  resetPassword,
   verifyOwnPhoneWithOtp,
   verifyPhoneWithOtp
 };

@@ -18,7 +18,7 @@ const businessLinks = [
 
 function AppLayout() {
   const { accessToken, logout, user } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [logoutError, setLogoutError] = useState("");
   const [offline, setOffline] = useState(!navigator.onLine);
   const [showNotifications, setShowNotifications] = useState(false);

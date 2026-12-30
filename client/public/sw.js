@@ -1,4 +1,4 @@
-const CACHE_NAME = "sutra-shell-v1";
+const CACHE_NAME = "sutra-shell-v2";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/sutra-icon.svg"];
 
 self.addEventListener("install", (event) => {

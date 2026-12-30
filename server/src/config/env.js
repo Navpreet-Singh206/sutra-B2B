@@ -13,7 +13,14 @@ const env = {
   REFRESH_TOKEN_TTL_DAYS: Number(process.env.REFRESH_TOKEN_TTL_DAYS || 7),
   COOKIE_SECURE: process.env.COOKIE_SECURE === "true",
   MSG91_AUTH_KEY: process.env.MSG91_AUTH_KEY || "",
-  MSG91_TEMPLATE_ID: process.env.MSG91_TEMPLATE_ID || ""
+  MSG91_TEMPLATE_ID: process.env.MSG91_TEMPLATE_ID || "",
+  APP_URL: process.env.APP_URL || "http://localhost:8080",
+  EMAIL_FROM: process.env.EMAIL_FROM || "",
+  SMTP_HOST: process.env.SMTP_HOST || "",
+  SMTP_PORT: Number(process.env.SMTP_PORT || 587),
+  SMTP_SECURE: process.env.SMTP_SECURE === "true",
+  SMTP_USER: process.env.SMTP_USER || "",
+  SMTP_PASS: process.env.SMTP_PASS || ""
 };
 
 if (!Number.isInteger(env.PORT) || env.PORT < 1 || env.PORT > 65535) {
@@ -22,6 +29,10 @@ if (!Number.isInteger(env.PORT) || env.PORT < 1 || env.PORT > 65535) {
 
 if (!Number.isInteger(env.REDIS_PORT) || env.REDIS_PORT < 1 || env.REDIS_PORT > 65535) {
   throw new Error("REDIS_PORT must be an integer between 1 and 65535.");
+}
+
+if (!Number.isInteger(env.SMTP_PORT) || env.SMTP_PORT < 1 || env.SMTP_PORT > 65535) {
+  throw new Error("SMTP_PORT must be an integer between 1 and 65535.");
 }
 
 if (!Number.isInteger(env.REFRESH_TOKEN_TTL_DAYS) || env.REFRESH_TOKEN_TTL_DAYS < 1) {

@@ -50,6 +50,9 @@ function errorHandler(error, _request, response, _next) {
   const statusCode = error instanceof AppError ? error.statusCode : 500;
   const message =
     error instanceof AppError ? error.message : "Something went wrong. Please try again.";
+  if (!(error instanceof AppError)) {
+    console.error("Unhandled API error:", error);
+  }
   const payload = {
     error: {
       code: error instanceof AppError ? error.code : "internal_error",
